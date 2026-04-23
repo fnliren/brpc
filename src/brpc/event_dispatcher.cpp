@@ -39,8 +39,10 @@ DEFINE_bool(usercode_in_coroutine, false,
             "User's callback are run in coroutine, no bthread or pthread blocking call");
 
 static EventDispatcher* g_edisp = NULL;
-static bvar::LatencyRecorder* g_edisp_read_lantency = NULL;
-static bvar::LatencyRecorder* g_edisp_write_lantency = NULL;
+namespace eventdispatcher {
+    bvar::LatencyRecorder* g_edisp_read_lantency = NULL;
+    bvar::LatencyRecorder* g_edisp_write_lantency = NULL; 
+}
 static pthread_once_t g_edisp_once = PTHREAD_ONCE_INIT;
 
 bool EventDispatcherUnsched() {
@@ -54,13 +56,13 @@ static void StopAndJoinGlobalDispatchers() {
             g_edisp[i * FLAGS_event_dispatcher_num + j].Join();
         }
     }
-    delete g_edisp_read_lantency;
-    delete g_edisp_write_lantency;
+    delete eventdispatcher::g_edisp_read_lantency;
+    delete eventdispatcher::g_edisp_write_lantency;
 }
 
 void InitializeGlobalDispatchers() {
-    g_edisp_read_lantency = new bvar::LatencyRecorder("event_dispatcher_read_latency");
-    g_edisp_write_lantency = new bvar::LatencyRecorder("event_dispatcher_write_latency");
+    eventdispatcher::g_edisp_read_lantency = new bvar::LatencyRecorder("event_dispatcher_read_latency");
+    eventdispatcher::g_edisp_write_lantency = new bvar::LatencyRecorder("event_dispatcher_write_latency");
 
     g_edisp = new EventDispatcher[FLAGS_task_group_ntags * FLAGS_event_dispatcher_num];
     for (int i = 0; i < FLAGS_task_group_ntags; ++i) {
@@ -104,11 +106,3 @@ void IOEventData::BeforeRecycled() {
 }
 
 } // namespace brpc
-
-#if defined(OS_LINUX)
-    #include "brpc/event_dispatcher_epoll.cpp"
-#elif defined(OS_MACOSX)
-    #include "brpc/event_dispatcher_kqueue.cpp"
-#else
-    #error Not implemented
-#endif

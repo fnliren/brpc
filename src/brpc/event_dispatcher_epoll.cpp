@@ -15,12 +15,25 @@
 // specific language governing permissions and limitations
 // under the License.
 
+#include <gflags/gflags.h>
+#include "butil/compat.h"
+#include "butil/fd_utility.h"
+#include "butil/logging.h"
+#include "butil/third_party/murmurhash3/murmurhash3.h"
+#include "bvar/latency_recorder.h"
+#include "bthread/bthread.h"
+#include "brpc/event_dispatcher.h"
 
 #ifdef BRPC_SOCKET_HAS_EOF
 #include "brpc/details/has_epollrdhup.h"
 #endif
 
 namespace brpc {
+// Internal global variables (used by platform-specific implementations)
+namespace eventdispatcher {
+    extern bvar::LatencyRecorder* g_edisp_read_lantency;
+    extern bvar::LatencyRecorder* g_edisp_write_lantency;
+}
 
 EventDispatcher::EventDispatcher()
     : _event_dispatcher_fd(-1)
@@ -229,7 +242,7 @@ void EventDispatcher::Run() {
                 int64_t start_ns = butil::cpuwide_time_ns();
                 // We don't care about the return value.
                 CallInputEventCallback(e[i].data.u64, e[i].events, _thread_attr);
-                (*g_edisp_read_lantency) << (butil::cpuwide_time_ns() - start_ns);
+                (*eventdispatcher::g_edisp_read_lantency) << (butil::cpuwide_time_ns() - start_ns);
             }
         }
         for (int i = 0; i < n; ++i) {
@@ -237,7 +250,7 @@ void EventDispatcher::Run() {
                 int64_t start_ns = butil::cpuwide_time_ns();
                 // We don't care about the return value.
                 CallOutputEventCallback(e[i].data.u64, e[i].events, _thread_attr);
-                (*g_edisp_write_lantency) << (butil::cpuwide_time_ns() - start_ns);
+                (*eventdispatcher::g_edisp_write_lantency) << (butil::cpuwide_time_ns() - start_ns);
             }
         }
     }

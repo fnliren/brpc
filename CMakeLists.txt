@@ -15,9 +15,9 @@
 # specific language governing permissions and limitations
 # under the License.
 
-cmake_minimum_required(VERSION 2.8.12)
+cmake_minimum_required(VERSION 3.5.0)
 project(brpc C CXX)
-
+set(CMAKE_EXPORT_COMPILE_COMMANDS ON)
 option(WITH_GLOG "With glog" OFF)
 option(WITH_MESALINK "With MesaLink" OFF)
 option(WITH_BORINGSSL "With BoringSSL" OFF)
@@ -507,7 +507,20 @@ file(GLOB_RECURSE BTHREAD_SOURCES "${PROJECT_SOURCE_DIR}/src/bthread/*.cpp")
 file(GLOB_RECURSE JSON2PB_SOURCES "${PROJECT_SOURCE_DIR}/src/json2pb/*.cpp")
 file(GLOB_RECURSE BRPC_SOURCES "${PROJECT_SOURCE_DIR}/src/brpc/*.cpp")
 file(GLOB_RECURSE THRIFT_SOURCES "${PROJECT_SOURCE_DIR}/src/brpc/thrift*.cpp")
-file(GLOB_RECURSE EXCLUDE_SOURCES "${PROJECT_SOURCE_DIR}/src/brpc/event_dispatcher_*.cpp")
+
+# Remove all event_dispatcher_*.cpp and will add the correct one back later
+file(GLOB_RECURSE EVENT_DISPATCHER_SOURCES "${PROJECT_SOURCE_DIR}/src/brpc/event_dispatcher_*.cpp")
+foreach(v ${EVENT_DISPATCHER_SOURCES})
+    list(REMOVE_ITEM BRPC_SOURCES ${v})
+endforeach()
+
+if(CMAKE_SYSTEM_NAME STREQUAL "Linux")
+    set(BRPC_EVENT_DISPATCHER_SOURCE "${PROJECT_SOURCE_DIR}/src/brpc/event_dispatcher_epoll.cpp")
+elseif(CMAKE_SYSTEM_NAME STREQUAL "Darwin")
+    set(BRPC_EVENT_DISPATCHER_SOURCE "${PROJECT_SOURCE_DIR}/src/brpc/event_dispatcher_kqueue.cpp")
+else()
+    message(FATAL_ERROR "Event dispatcher not supported on this platform")
+endif()
 
 if(WITH_THRIFT)
     message("brpc compile with thrift protocol")
@@ -519,9 +532,7 @@ else()
     set(THRIFT_SOURCES "")
 endif()
 
-foreach(v ${EXCLUDE_SOURCES})
-    list(REMOVE_ITEM BRPC_SOURCES ${v})
-endforeach()
+set(BRPC_SOURCES ${BRPC_SOURCES} ${BRPC_EVENT_DISPATCHER_SOURCE})
 
 set(MCPACK2PB_SOURCES
     ${PROJECT_SOURCE_DIR}/src/mcpack2pb/field_type.cpp
