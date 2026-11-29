@@ -47,6 +47,7 @@ Echo 是独立的 CMake 项目，依赖上一步安装好的 bRPC。下面的命
 cd example/echo_c++
 cmake -S . -B build \
   -DCMAKE_BUILD_TYPE=Debug \
+  -DCMAKE_EXPORT_COMPILE_COMMANDS=ON \
   -DLINK_SO=ON \
   -DCMAKE_PREFIX_PATH="$PWD/../../build/install"
 cmake --build build --parallel 6
